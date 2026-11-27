@@ -48,6 +48,8 @@ public class UIInteraction : MonoBehaviour
     [SerializeField] private Slider ambientVolumeSlider;
     [SerializeField] private Slider sfxVolumeSlider;
     [SerializeField] private Slider breathingSlider;
+    [SerializeField] private TMP_Dropdown doctorGenderDropdown;
+    [SerializeField] private TMP_Dropdown scenarioStyleDropdown;
 
     [Space(10)]
 
@@ -130,6 +132,24 @@ public class UIInteraction : MonoBehaviour
         UpdateSceneDurationButtons(s.sceneDuration);
         breathingSlider.value = s.breathingCycles;
 
+        if (string.IsNullOrEmpty(s.ScenarioStyle))
+            s.ScenarioStyle = "Infantil";
+
+        if (string.IsNullOrEmpty(s.DoctorGender))
+            s.DoctorGender = "Masculino";
+
+        scenarioStyleDropdown.SetValueWithoutNotify(
+            scenarioStyleDropdown.options.FindIndex(
+                option => option.text == s.ScenarioStyle
+            )
+        );
+
+        doctorGenderDropdown.SetValueWithoutNotify(
+            doctorGenderDropdown.options.FindIndex(
+                option => option.text == s.DoctorGender
+            )
+        );
+
         //Al volver al menu principal, si hay un JSON de datos creados no aparecerá de nuevo el panel de log in
         if (MetricsManager.Instance.Current != null)
         {
@@ -139,6 +159,7 @@ public class UIInteraction : MonoBehaviour
         errorText.gameObject.SetActive(false);
 
         agitationThresholdInput.text = SettingsManager.Instance.CurrentSettings.agitationThreshold.ToString();
+        SettingsManager.Instance.SaveSettings();
     }
 
     private void SubscribeListeners()
@@ -176,6 +197,21 @@ public class UIInteraction : MonoBehaviour
         displayAllPathPanel.onClick.AddListener(HideMetricsButton);
         acceptButton.onClick.AddListener(OnAcceptButton);
         toggleImageButton.onClick.AddListener(OnToggleImageButton);
+
+        doctorGenderDropdown.onValueChanged.AddListener(index =>
+        {
+            string selectedValue = doctorGenderDropdown.options[index].text;
+            SettingsManager.Instance.SetDoctorGender(selectedValue);
+        });
+
+        scenarioStyleDropdown.onValueChanged.AddListener(index =>
+        {
+            string selectedValue = scenarioStyleDropdown.options[index].text;
+
+            SettingsManager.Instance.SetScenarioStyle(selectedValue);
+
+            Debug.Log("ScenarioStyle guardado: " + selectedValue);
+        });
     }
 
     private void SetupSceneDurationButtons()
@@ -242,12 +278,29 @@ public class UIInteraction : MonoBehaviour
         });
     }
 
-    private void OnWaitingRoomButton()
+    public void OnWaitingRoomButton()
     {
-        MetricsManager.Instance.StartGameSession("WaitingRoom");
+        string scenarioStyle = SettingsManager.Instance.CurrentSettings.ScenarioStyle;
+
+        string destinationScene = "";
+
+        if (scenarioStyle == "Infantil")
+        {
+            destinationScene = "WaitingRoom_Infantil";
+        }
+        else if (scenarioStyle == "Juvenil")
+        {
+            destinationScene = "WaitingRoom_Juvenil";
+        }
+        else
+        {
+            Debug.LogError("Estilo de escenario no válido: " + scenarioStyle);
+            return;
+        }
+
         BrightnessOverlay.Instance.FadeToBlack(1f, () =>
         {
-            SceneManager.LoadScene("WaitingRoom");
+            SceneManager.LoadScene(destinationScene);
         });
     }
 

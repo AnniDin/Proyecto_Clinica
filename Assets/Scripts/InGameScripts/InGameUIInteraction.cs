@@ -159,15 +159,38 @@ public class InGameUIInteraction : MonoBehaviour
     {
         timerActive = false;
 
-        if (nextScene == "MainMenu")
+        string destinationScene = nextScene;
+
+        if (nextScene == "WaitingRoom")
+        {
+            string scenarioStyle = SettingsManager.Instance.CurrentSettings.ScenarioStyle;
+
+            if (scenarioStyle == "Infantil")
+            {
+                destinationScene = "WaitingRoom_Infantil";
+            }
+            else if (scenarioStyle == "Juvenil")
+            {
+                destinationScene = "WaitingRoom_Juvenil";
+            }
+            else
+            {
+                Debug.LogError("ScenarioStyle no válido: " + scenarioStyle);
+                return;
+            }
+        }
+
+        if (destinationScene == "MainMenu")
         {
             AudioManager.Instance?.SetNormalAmbientVolume();
             MetricsManager.Instance.EndGameSession(completed: true);
         }
 
+        Debug.Log("Cargando escena: " + destinationScene);
+
         BrightnessOverlay.Instance.FadeToBlack(1f, () =>
         {
-            SceneManager.LoadScene(nextScene);
+            SceneManager.LoadScene(destinationScene);
         });
     }
 

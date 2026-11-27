@@ -13,10 +13,13 @@ EditorBuildSettings:
     guid: 2fd4d22c7a12f0a40be42334887a19c2
   - enabled: 1
     path: Assets/Scenes/Reception.unity
-    guid: 2f9c8c6e8c7629b408ca3d9f916d4a15
+    guid: f8702974e07fdd444a093a669b337b9b
   - enabled: 1
-    path: Assets/Scenes/WaitingRoom.unity
+    path: Assets/Scenes/WaitingRoom_Infantil.unity
     guid: 4f24f9e9d7334a24688615053a66af10
+  - enabled: 1
+    path: Assets/Scenes/WaitingRoom_Juvenil.unity
+    guid: d097a05685268d54786952791d75d695
   - enabled: 1
     path: Assets/Scenes/Consultation.unity
     guid: 227b5d17a0291a943ae61af44ea86043

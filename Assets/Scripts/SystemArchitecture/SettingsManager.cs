@@ -15,6 +15,8 @@ public class SettingsData
     public float agitationThreshold = 10f;
 
     public int breathingCycles = 3;
+    public string DoctorGender = "Masculino";
+    public string ScenarioStyle = "Infantil";
 }
 
 public class SettingsManager : MonoBehaviour
@@ -146,5 +148,15 @@ public class SettingsManager : MonoBehaviour
     public void ToggleControlMode()
     {
         SetControlMode(CurrentSettings.controlMode == 0 ? 1 : 0);
+    }
+    public void SetDoctorGender(string value)
+    {
+        CurrentSettings.DoctorGender = value;
+    }
+
+    public void SetScenarioStyle(string value)
+    {
+        CurrentSettings.ScenarioStyle = value;
+        Debug.Log("ScenarioStyle en SettingsManager: " + CurrentSettings.ScenarioStyle);
     }
 }
