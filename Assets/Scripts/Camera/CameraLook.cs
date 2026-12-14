@@ -1,39 +1,41 @@
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 public class CameraLook : MonoBehaviour
 {
-    [Header("Configuraci髇")]
+    [Header("Configuraci贸n")]
 
     [Space(10)]
 
-    [SerializeField] private float touchSensitivity = 0.2f;
+    [SerializeField] private float touchDegreesPerScreen = 180f; // grados que gira la c谩mara al arrastrar el ancho completo de la pantalla
     [SerializeField] private float gyroSensitivity = 1f;
-    [SerializeField] private float verticalClamp = 80f; // l韒ite de mirar arriba/abajo
+    [SerializeField] private float verticalClamp = 80f; // l铆mite de mirar arriba/abajo
 
-    [Header("Detecci髇 de agitaci髇")]
+    [Header("Detecci贸n de agitaci贸n")]
 
     [Space(10)]
 
     //[SerializeField] private GameObject agitationDetector;
 
-    private float rotationX; // rotaci髇 vertical acumulada
-    private float rotationY; // rotaci髇 horizontal acumulada
-    private Gyroscope gyro;
+    private float rotationX; // rotaci贸n vertical acumulada
+    private float rotationY; // rotaci贸n horizontal acumulada
+    private AttitudeSensor attitude;
     private Quaternion lastFrameAttitude;
     private bool gyroInitialized = false;
 
     private void Start()
     {
-        // Inicializa la rotaci髇 con la rotaci髇 actual de la c醡ara
-        rotationX = transform.eulerAngles.x;
-        rotationY = transform.eulerAngles.y;
+        SyncRotationFromTransform();
 
-        if (SystemInfo.supportsGyroscope)
-        {
-            gyro = Input.gyro;
-            gyro.enabled = true;
-        }
+        attitude = AttitudeSensor.current;
+        if (attitude != null)
+            InputSystem.EnableDevice(attitude);
+    }
+
+    private void OnDestroy()
+    {
+        if (attitude != null && attitude.added)
+            InputSystem.DisableDevice(attitude);
     }
 
     private void Update()
@@ -48,26 +50,31 @@ public class CameraLook : MonoBehaviour
         DetectAgitation();
     }
 
+    // Toma la rotaci贸n actual de la c谩mara como punto de partida (evita saltos al volver del giroscopio)
+    private void SyncRotationFromTransform()
+    {
+        Vector3 euler = transform.eulerAngles;
+        rotationX = euler.x > 180f ? euler.x - 360f : euler.x;
+        rotationY = euler.y;
+    }
+
     private void HandleTouch()
     {
-        #if UNITY_EDITOR //Codigo que solo se ejecuta en Unity para facilitar las pruebas
-                if (Input.GetMouseButton(0))
-                {
-                    rotationY += Input.GetAxis("Mouse X") * touchSensitivity * 10f;
-                    rotationX -= Input.GetAxis("Mouse Y") * touchSensitivity * 10f;
-                    rotationX = Mathf.Clamp(rotationX, -verticalClamp, verticalClamp);
-                    transform.rotation = Quaternion.Euler(rotationX, rotationY, 0f);
-                    return;
-                }
-        #endif
+        // Pointer cubre el t谩ctil en el m贸vil y el rat贸n en el editor
+        Pointer pointer = Pointer.current;
+        if (pointer == null || !pointer.press.isPressed) return;
 
-        if (Input.touchCount != 1) return;
+        if (pointer.press.wasPressedThisFrame)
+        {
+            SyncRotationFromTransform();
+            return;
+        }
 
-        Touch touch = Input.GetTouch(0);
-        if (touch.phase != TouchPhase.Moved) return;
+        Vector2 delta = pointer.delta.ReadValue();
+        float degreesPerPixel = touchDegreesPerScreen / Screen.width; // independiente de la resoluci贸n
 
-        rotationY += touch.deltaPosition.x * touchSensitivity;
-        rotationX -= touch.deltaPosition.y * touchSensitivity;
+        rotationY += delta.x * degreesPerPixel;
+        rotationX -= delta.y * degreesPerPixel;
         rotationX = Mathf.Clamp(rotationX, -verticalClamp, verticalClamp);
 
         transform.rotation = Quaternion.Euler(rotationX, rotationY, 0f);
@@ -75,17 +82,14 @@ public class CameraLook : MonoBehaviour
 
     private void HandleGyro()
     {
-        if (!SystemInfo.supportsGyroscope) return;
+        if (attitude == null) return;
 
-        // Convierte la rotaci髇 del giroscopio al sistema de coordenadas de Unity
-        Quaternion gyroRotation = new Quaternion(
-             gyro.attitude.x,
-             gyro.attitude.y,
-            -gyro.attitude.z,
-            -gyro.attitude.w
-        );
+        Quaternion raw = attitude.attitude.ReadValue();
 
-        // Correcci髇 de ejes para que funcione en orientaci髇 horizontal
+        // Convierte la rotaci贸n del giroscopio al sistema de coordenadas de Unity
+        Quaternion gyroRotation = new Quaternion(raw.x, raw.y, -raw.z, -raw.w);
+
+        // Correcci贸n de ejes para que funcione en orientaci贸n horizontal
         Quaternion correction = Quaternion.Euler(90f, 0f, 0f);
         Quaternion target = correction * gyroRotation;
 
@@ -96,27 +100,28 @@ public class CameraLook : MonoBehaviour
 
         x = Mathf.Clamp(x, -verticalClamp, verticalClamp);
         targetEuler.x = x;
-        targetEuler.z = 0f; // opcional: evita roll no deseado
+        targetEuler.z = 0f; // evita roll no deseado
 
         target = Quaternion.Euler(targetEuler);
         // -----------------------
 
-        // Sustituyes la l韓ea anterior por esta
         transform.rotation = Quaternion.Slerp(transform.rotation, target, Time.deltaTime * gyroSensitivity);
     }
 
     private void DetectAgitation()
     {
-        if (!SystemInfo.supportsGyroscope) return;
+        if (attitude == null) return;
+
+        Quaternion current = attitude.attitude.ReadValue();
 
         if (!gyroInitialized)
         {
-            lastFrameAttitude = gyro.attitude;
+            lastFrameAttitude = current;
             gyroInitialized = true;
             return;
         }
 
-        float delta = Quaternion.Angle(gyro.attitude, lastFrameAttitude);
+        float delta = Quaternion.Angle(current, lastFrameAttitude);
         //agitationDetector.SetActive(false);
 
         if (delta > SettingsManager.Instance.CurrentSettings.agitationThreshold)
@@ -125,6 +130,6 @@ public class CameraLook : MonoBehaviour
             //agitationDetector.SetActive(true);
         }
 
-        lastFrameAttitude = gyro.attitude;
+        lastFrameAttitude = current;
     }
 }
